@@ -1,7 +1,6 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
-import { updateApplication } from "@/app/actions";
 import { errorProps, FormField, selectClass } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +10,7 @@ import {
   STATUS_LABELS,
   type ApplicationStatus,
 } from "@/lib/constants";
+import { updateApplication } from "@/server/actions";
 
 export function ApplicationForm({
   id,

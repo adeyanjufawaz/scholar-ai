@@ -1,7 +1,8 @@
+import "server-only";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import type { OpportunityType } from "@/lib/constants";
-import { getDb } from ".";
-import { application, opportunity } from "./schema";
+import { getDb } from "./db";
+import { application, opportunity } from "./db/schema";
 
 export function listOpportunities(today: string, type?: OpportunityType) {
   return getDb()

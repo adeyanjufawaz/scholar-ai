@@ -3,13 +3,13 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { application, opportunity } from "@/db/schema";
 import {
   applicationInput,
   opportunityInput,
   recordId,
 } from "@/lib/validation";
+import { getDb } from "./db";
+import { application, opportunity } from "./db/schema";
 
 // These actions have no login check yet. Do not deploy before Auth.js is added.
 

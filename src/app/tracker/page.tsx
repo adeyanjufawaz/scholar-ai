@@ -5,8 +5,8 @@ import { Suspense } from "react";
 import { ApplicationForm } from "@/components/application-form";
 import { DeadlineLabel } from "@/components/deadline-label";
 import { Card, CardContent } from "@/components/ui/card";
-import { listApplications } from "@/db/queries";
 import { todayIso } from "@/lib/deadline";
+import { listApplications } from "@/server/queries";
 
 export const metadata: Metadata = { title: "Tracker" };
 

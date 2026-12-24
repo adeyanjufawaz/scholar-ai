@@ -13,10 +13,11 @@ A personal finder for fully funded scholarships, professors taking funded studen
 
 ## Structure
 ```
-src/app/         pages and API routes
-src/components/  UI components
-src/db/          schema and migrations
-src/lib/         shared logic and validation
+src/app/         frontend: pages (and API routes, if needed)
+src/components/  frontend: UI components
+src/server/      backend, server only: actions (writes), queries (reads)
+src/server/db/   database connection, schema and migrations
+src/lib/         logic and validation shared by both
 collector/       Python feed collector
 tests/           end-to-end tests
 docs/            project documentation
@@ -29,7 +30,8 @@ Keep this list true to `package.json`.
 - `npm run lint`, `npm run typecheck`, `npm test`: checks
 - `npm run test:e2e`: Playwright
 - `npm run db:generate`, `npm run db:migrate`: schema changes
-- `pytest collector`: collector tests
+- `npm run collect`: collect new opportunities into the local database (`npm run collect -- python -m collector --dry-run` saves nothing)
+- `npm run test:collector`: collector tests (pytest, in Docker)
 
 ## Data model
 - `opportunity`: type (scholarship, graduate), title, url (unique), source, deadline (nullable), funding, tags

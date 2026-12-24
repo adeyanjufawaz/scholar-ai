@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { trackOpportunity } from "@/app/actions";
 import { DeadlineLabel } from "@/components/deadline-label";
 import { OpportunityForm } from "@/components/opportunity-form";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { listOpportunities } from "@/db/queries";
 import { OPPORTUNITY_TYPES, TYPE_LABELS } from "@/lib/constants";
 import { todayIso } from "@/lib/deadline";
+import { trackOpportunity } from "@/server/actions";
+import { listOpportunities } from "@/server/queries";
 
 const FILTERS = [
   { type: undefined, label: "All", href: "/" },
@@ -67,7 +67,7 @@ async function OpportunityList({
       </nav>
       {rows.length === 0 ? (
         <p className="text-muted-foreground">
-          Nothing here yet. Add an opportunity above to get started.
+          Nothing here yet. Run the collector or add an opportunity above.
         </p>
       ) : (
         <ul className="flex flex-col gap-4">
@@ -92,12 +92,14 @@ async function OpportunityList({
                     <p>
                       Deadline: <DeadlineLabel deadline={opportunity.deadline} today={today} />
                     </p>
-                    <p>
-                      Funding:{" "}
-                      {opportunity.funding ?? (
-                        <span className="text-muted-foreground italic">Unconfirmed</span>
-                      )}
-                    </p>
+                    {(opportunity.type === "scholarship" || opportunity.funding) && (
+                      <p>
+                        Funding:{" "}
+                        {opportunity.funding ?? (
+                          <span className="text-muted-foreground italic">Unconfirmed</span>
+                        )}
+                      </p>
+                    )}
                     {opportunity.tags.length > 0 && (
                       <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
                         {opportunity.tags.map((tag) => (

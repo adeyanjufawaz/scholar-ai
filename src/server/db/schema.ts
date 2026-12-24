@@ -7,7 +7,7 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
-import { APPLICATION_STATUSES, OPPORTUNITY_TYPES } from "../lib/constants";
+import { APPLICATION_STATUSES, OPPORTUNITY_TYPES } from "../../lib/constants";
 
 export const opportunityType = pgEnum("opportunity_type", OPPORTUNITY_TYPES);
 export const applicationStatus = pgEnum(

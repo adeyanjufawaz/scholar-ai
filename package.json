@@ -12,7 +12,9 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:up": "docker compose up -d --wait"
+    "db:up": "docker compose up -d --wait",
+    "collect": "docker compose run --rm --build collector",
+    "test:collector": "docker compose run --rm --build collector python -m pytest -q -p no:cacheprovider collector"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

@@ -18,6 +18,6 @@ if (found.length === 0) await admin`create database ${admin(name)}`;
 await admin.end();
 
 const client = postgres(url.href, { max: 1, onnotice: () => {} });
-await migrate(drizzle(client), { migrationsFolder: "src/db/migrations" });
+await migrate(drizzle(client), { migrationsFolder: "src/server/db/migrations" });
 await client`truncate application, opportunity restart identity`;
 await client.end();

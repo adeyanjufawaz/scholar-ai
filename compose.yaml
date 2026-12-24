@@ -16,5 +16,14 @@ services:
       test: ["CMD-SHELL", "pg_isready -U scholar -d scholar"]
       interval: 2s
       retries: 20
+  # Started only by "npm run collect", never by "npm run db:up".
+  collector:
+    build: ./collector
+    profiles: ["collector"]
+    environment:
+      DATABASE_URL: postgres://scholar:scholar@db:5432/scholar
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
   db:

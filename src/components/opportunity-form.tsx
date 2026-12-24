@@ -1,11 +1,11 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
-import { addOpportunity } from "@/app/actions";
 import { errorProps, FormField, selectClass } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OPPORTUNITY_TYPES, TYPE_LABELS } from "@/lib/constants";
+import { addOpportunity } from "@/server/actions";
 
 export function OpportunityForm() {
   const [state, action, pending] = useActionState(addOpportunity, null);
