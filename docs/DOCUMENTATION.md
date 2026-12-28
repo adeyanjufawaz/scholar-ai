@@ -24,6 +24,7 @@ Your data lives in a Docker volume and survives restarts. `docker compose down -
 
 ## Using the app
 - **Opportunities (`/`)**: add an opportunity, filter by type, and choose Track to start an application. The same link cannot be added twice.
+- **Remote jobs**: choose "Hide them" above the list to hide remote jobs that do not accept applicants in Nigeria. On-site jobs abroad stay visible.
 - **Tracker (`/tracker`)**: edit the status, date sent and notes, then Save.
 
 A blank deadline or funding field is shown as "Unconfirmed". The list shows open deadlines first (soonest at the top), then unconfirmed, then closed.
@@ -41,7 +42,7 @@ Run `npm run collect` with Docker Desktop running. The first run downloads packa
 
 To preview without saving: `npm run collect -- python -m collector --dry-run`
 
-The collector only adds new links. It never edits or deletes anything, so your own entries and tracking are safe. The same role in two cities is saved twice. A repeat in the same place is ignored for 30 days, then treated as a new advert. If one source fails, the others are still saved, and the command ends with an error naming the source.
+The collector adds new links and removes closed Himalayas jobs you are not tracking (see below). It never edits anything, and your own entries and tracking are safe. The same role in two cities is saved twice. A repeat in the same place is ignored for 30 days, then treated as a new advert. If one source fails, the others are still saved, and the command ends with an error naming the source.
 
 | Source | What it gives |
 |---|---|
@@ -61,11 +62,14 @@ The collector only adds new links. It never edits or deletes anything, so your o
 | `check funding` | Full funding was not clearly stated |
 | `check eligibility` | Nigeria was not mentioned, or may be excluded |
 | `mentions nigeria` | Nigeria appears in the post. This is not proof of eligibility |
-| `check location` | A remote job did not say where applicants can live |
+| `open to nigeria`, `worldwide` | A remote job you can do from Nigeria, according to Himalayas |
+| `united states only`, `27 countries` | A remote job limited to places that do not include Nigeria |
 
 A deadline is saved only when the post gives one clear final date. Otherwise it stays "Unconfirmed". Roles never get a deadline, because these sources do not state one.
 
-The rules are in `collector/rules.py` and the sources in `collector/sources.py`. Jobs that have closed are not removed yet.
+The rules are in `collector/rules.py` and the sources in `collector/sources.py`.
+
+**Closed jobs.** After each run, saved Himalayas jobs that were not seen in that run are checked, up to 100 at a time. A job is deleted only when Himalayas confirms it has closed. Jobs in your tracker are never deleted. Other sources are not checked, because they offer no way to confirm a closure.
 
 ## How it fits together
 | Path | Purpose |

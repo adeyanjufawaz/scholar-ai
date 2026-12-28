@@ -1,10 +1,4 @@
-"""Uses a temporary table, so the real opportunity table is never touched."""
-
-import os
 from dataclasses import replace
-
-import psycopg
-import pytest
 
 from collector.rules import Opportunity
 from collector.sources import unique
@@ -15,18 +9,6 @@ BERLIN = Opportunity(
 )
 PARIS = replace(BERLIN, url="https://example.org/2", tags=("paris",))
 REPEAT = replace(BERLIN, url="https://example.org/3")
-
-
-@pytest.fixture
-def connection():
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        pytest.skip("DATABASE_URL is not set")
-    with psycopg.connect(url, connect_timeout=5) as connection:
-        # A temporary table hides the real one of the same name.
-        connection.execute("create temp table opportunity (like public.opportunity including all)")
-        yield connection
-        connection.rollback()
 
 
 def test_one_run_keeps_each_location_once():

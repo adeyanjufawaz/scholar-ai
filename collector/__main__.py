@@ -8,8 +8,11 @@ from datetime import date
 
 import httpx
 
+from .closed import remove_closed
 from .sources import SOURCES, Result, fetcher, unique
 from .store import save
+
+HEADERS = {"User-Agent": "feed-reader/1.0"}
 
 
 def main() -> int:
@@ -25,7 +28,7 @@ def main() -> int:
     items = []
     failed = False
     with httpx.Client(
-        headers={"User-Agent": "feed-reader/1.0"}, timeout=20, follow_redirects=True
+        headers=HEADERS, timeout=20, follow_redirects=True
     ) as client, ThreadPoolExecutor() as pool:
         fetch = fetcher(client)
         jobs = {name: pool.submit(collect, fetch, today) for name, collect in SOURCES.items()}
@@ -49,6 +52,9 @@ def main() -> int:
     else:
         added = save(database_url, found)
         print(f"{len(found)} found, {added} new.")
+        with httpx.Client(headers=HEADERS, timeout=20) as client:
+            removed = remove_closed(client, database_url, {item.url for item in items})
+        print(f"{removed} closed Himalayas jobs removed.")
     return 1 if failed else 0
 
 

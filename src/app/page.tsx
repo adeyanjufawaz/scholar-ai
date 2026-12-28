@@ -6,16 +6,28 @@ import { OpportunityForm } from "@/components/opportunity-form";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { OPPORTUNITY_TYPES, TYPE_LABELS } from "@/lib/constants";
+import {
+  OPPORTUNITY_TYPES,
+  TYPE_LABELS,
+  type OpportunityType,
+} from "@/lib/constants";
 import { todayIso } from "@/lib/deadline";
+import { isClosedToNigeria } from "@/lib/eligibility";
 import { trackOpportunity } from "@/server/actions";
 import { listOpportunities } from "@/server/queries";
 
 const FILTERS = [
-  { type: undefined, label: "All", href: "/" },
-  { type: "scholarship", label: "Scholarships", href: "/?type=scholarship" },
-  { type: "graduate", label: "Graduate roles", href: "/?type=graduate" },
+  { type: undefined, label: "All" },
+  { type: "scholarship", label: "Scholarships" },
+  { type: "graduate", label: "Graduate roles" },
 ] as const;
+
+function listHref(type: OpportunityType | undefined, hideClosed: boolean) {
+  const query = new URLSearchParams();
+  if (type) query.set("type", type);
+  if (hideClosed) query.set("remote", "eligible");
+  return query.size ? `/?${query}` : "/";
+}
 
 export default function OpportunitiesPage({ searchParams }: PageProps<"/">) {
   return (
@@ -44,10 +56,14 @@ async function OpportunityList({
   searchParams,
 }: Pick<PageProps<"/">, "searchParams">) {
   await connection();
-  const { type: requested } = await searchParams;
+  const { type: requested, remote } = await searchParams;
   const type = OPPORTUNITY_TYPES.find((value) => value === requested);
   const today = todayIso();
-  const rows = await listOpportunities(today, type);
+  const allRows = await listOpportunities(today, type);
+  const hideClosed = remote === "eligible";
+  const openRows = allRows.filter((row) => !isClosedToNigeria(row.opportunity));
+  const closedCount = allRows.length - openRows.length;
+  const rows = hideClosed ? openRows : allRows;
 
   return (
     <>
@@ -55,7 +71,7 @@ async function OpportunityList({
         {FILTERS.map((filter) => (
           <Link
             key={filter.label}
-            href={filter.href}
+            href={listHref(filter.type, hideClosed)}
             aria-current={filter.type === type ? "page" : undefined}
             className={buttonVariants({
               variant: filter.type === type ? "default" : "outline",
@@ -65,9 +81,24 @@ async function OpportunityList({
           </Link>
         ))}
       </nav>
+      {closedCount > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {hideClosed
+            ? `Hiding ${closedCount} remote jobs that do not list Nigeria. `
+            : `${closedCount} remote jobs do not list Nigeria. `}
+          <Link
+            href={listHref(type, !hideClosed)}
+            className="text-link underline underline-offset-4"
+          >
+            {hideClosed ? "Show them" : "Hide them"}
+          </Link>
+        </p>
+      )}
       {rows.length === 0 ? (
         <p className="text-muted-foreground">
-          Nothing here yet. Run the collector or add an opportunity above.
+          {hideClosed && closedCount > 0
+            ? "Everything here is hidden by the filter."
+            : "Nothing here yet. Run the collector or add an opportunity above."}
         </p>
       ) : (
         <ul className="flex flex-col gap-4">

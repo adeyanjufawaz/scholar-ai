@@ -2,14 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function addOpportunity(
   page: Page,
-  values: { title: string; url: string; type?: string; deadline?: string },
+  values: { title: string; url: string; type?: string; deadline?: string; source?: string; tags?: string },
 ) {
   await page.goto("/");
   await page.getByText("Add an opportunity", { exact: true }).click();
   await page.getByLabel("Title").fill(values.title);
   await page.getByLabel("Type", { exact: true }).selectOption(values.type ?? "scholarship");
   await page.getByLabel("Link", { exact: true }).fill(values.url);
-  await page.getByLabel("Source").fill("Test source");
+  await page.getByLabel("Source").fill(values.source ?? "Test source");
+  if (values.tags) await page.getByLabel(/^Tags/).fill(values.tags);
   if (values.deadline) await page.getByLabel(/^Deadline/).fill(values.deadline);
   await page.getByRole("button", { name: "Add opportunity" }).click();
 }
@@ -72,4 +73,20 @@ test("filters by type and lists open deadlines before unconfirmed and closed", a
     "Role unconfirmed",
     "Role closed",
   ]);
+
+  await addOpportunity(page, {
+    title: "Role abroad",
+    type: "graduate",
+    url: "https://example.org/abroad",
+    source: "Himalayas",
+    tags: "remote, united states only",
+  });
+  await expect(page.getByText("Opportunity added.")).toBeVisible();
+  await page.getByRole("link", { name: "Graduate roles" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
+  await page.getByRole("link", { name: "Hide them" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(4);
+  await expect(page.getByRole("heading", { name: "Role abroad" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Show them" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
 });

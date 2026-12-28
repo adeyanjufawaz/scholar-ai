@@ -165,7 +165,7 @@ def test_other_roles_are_skipped(title, entry_level):
 def test_remote_limits_become_tags():
     assert remote_tags(["United States"]) == ["remote", "United States only"]
     assert remote_tags(["Ghana", "Nigeria"]) == ["remote", "open to nigeria"]
-    assert remote_tags([]) == ["remote", "check location"]
+    assert remote_tags([]) == ["remote", "worldwide"]
     with pytest.raises(Skip):
         remote_tags(["Kenya"])
 

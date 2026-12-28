@@ -295,7 +295,8 @@ def graduate_role(
 def remote_tags(countries: list[str]) -> list[str]:
     """Describe where a remote job accepts applicants from."""
     if not countries:
-        return ["remote", "check location"]
+        # Himalayas leaves the list empty for jobs open worldwide.
+        return ["remote", "worldwide"]
     if "Nigeria" in countries:
         return ["remote", "open to nigeria"]
     if all(AFRICAN.match(country) for country in countries):

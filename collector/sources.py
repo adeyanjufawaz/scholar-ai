@@ -124,7 +124,7 @@ HIMALAYAS_SEARCHES = ("software", "developer", "data", "it%20support", "cybersec
 
 def himalayas(fetch: Fetch, today: date) -> Result:
     def build(job: dict) -> Opportunity:
-        if job.get("employmentType") == "Intern":
+        if job.get("employmentType") in ("Intern", "Volunteer"):
             raise Skip("internship or non-tech role")
         # expiryDate is when the listing closes, not a stated application deadline.
         if job.get("expiryDate") and date.fromtimestamp(int(job["expiryDate"])) < today:
@@ -140,12 +140,15 @@ def himalayas(fetch: Fetch, today: date) -> Result:
 
     result = Result()
     total = 0
-    for query in HIMALAYAS_SEARCHES:
+    # Jobs open to Nigeria are rare in the general results, so search for them first.
+    searches = [f"country=NG&q={query}" for query in HIMALAYAS_SEARCHES]
+    searches += [f"q={query}" for query in HIMALAYAS_SEARCHES]
+    for search in searches:
         for page in range(1, 4):
             jobs = read_items(
                 fetch,
                 "https://himalayas.app/jobs/api/search?seniority=Entry-level&ai_training=hide"
-                f"&sort=recent&q={query}&page={page}",
+                f"&sort=recent&{search}&page={page}",
                 "jobs",
             )
             total += len(jobs)
