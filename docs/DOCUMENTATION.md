@@ -23,11 +23,13 @@ Then open http://localhost:3000. After the first time, only `npm run db:up` and 
 Your data lives in a Docker volume and survives restarts. `docker compose down -v` deletes it permanently.
 
 ## Using the app
-- **Opportunities (`/`)**: add an opportunity, filter by type, and choose Track to start an application. The same link cannot be added twice.
-- **Remote jobs**: choose "Hide them" above the list to hide remote jobs that do not accept applicants in Nigeria. On-site jobs abroad stay visible.
-- **Tracker (`/tracker`)**: edit the status, date sent and notes, then Save.
+- **Opportunities (`/`)**: search, filter by type, add an opportunity, and choose Track to start an application. Search looks at the title, source, funding and tags. The same link cannot be added twice.
+- **Remote jobs**: tick "Hide remote jobs that do not list Nigeria" to hide remote jobs that do not accept applicants in Nigeria. On-site jobs abroad stay visible.
+- **Tracker (`/tracker`)**: see how many applications are at each status. Choose "Update application" to edit the status, date sent and notes, then Save.
 
-A blank deadline or funding field is shown as "Unconfirmed". The list shows open deadlines first (soonest at the top), then unconfirmed, then closed.
+A blank deadline or funding field is shown as "Unconfirmed". The list is grouped: closing within 30 days, closing later, scholarships then graduate roles with no confirmed deadline, and closed. It shows 30 at a time.
+
+The tags `check eligibility` and `check funding` appear as amber "Eligibility unconfirmed" and "Funding unconfirmed" labels. `open to nigeria` and `worldwide` appear in green. The wording is in `src/lib/tags.ts`.
 
 | Deadline | Colour |
 |---|---|

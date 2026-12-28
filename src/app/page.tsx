@@ -1,51 +1,44 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { DeadlineLabel } from "@/components/deadline-label";
-import { OpportunityForm } from "@/components/opportunity-form";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import {
-  OPPORTUNITY_TYPES,
-  TYPE_LABELS,
-  type OpportunityType,
-} from "@/lib/constants";
+import { AddOpportunity } from "@/components/add-opportunity";
+import { ListSkeleton } from "@/components/list-skeleton";
+import { OpportunityRow } from "@/components/opportunity-row";
+import { OpportunitySearch } from "@/components/opportunity-search";
+import { buttonVariants } from "@/components/ui/button";
+import { OPPORTUNITY_TYPES, type OpportunityType } from "@/lib/constants";
 import { todayIso } from "@/lib/deadline";
 import { isClosedToNigeria } from "@/lib/eligibility";
-import { trackOpportunity } from "@/server/actions";
+import { groupListings, limitGroups, matchesSearch } from "@/lib/opportunity-list";
 import { listOpportunities } from "@/server/queries";
 
-const FILTERS = [
+const PAGE_SIZE = 30;
+
+const TABS = [
   { type: undefined, label: "All" },
   { type: "scholarship", label: "Scholarships" },
   { type: "graduate", label: "Graduate roles" },
 ] as const;
 
-function listHref(type: OpportunityType | undefined, hideClosed: boolean) {
+type Filters = { type?: OpportunityType; search: string; hideClosed: boolean };
+
+function listHref({ type, search, hideClosed }: Filters, show?: number) {
   const query = new URLSearchParams();
   if (type) query.set("type", type);
+  if (search) query.set("q", search);
   if (hideClosed) query.set("remote", "eligible");
+  if (show) query.set("show", String(show));
   return query.size ? `/?${query}` : "/";
 }
 
 export default function OpportunitiesPage({ searchParams }: PageProps<"/">) {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Opportunities</h1>
-      <Card>
-        <CardContent>
-          <details>
-            <summary className="cursor-pointer font-medium text-link">
-              Add an opportunity
-            </summary>
-            <div className="pt-4">
-              <OpportunityForm />
-            </div>
-          </details>
-        </CardContent>
-      </Card>
-      <Suspense fallback={<p className="text-muted-foreground">Loading opportunities...</p>}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">Opportunities</h1>
+        <AddOpportunity />
+      </div>
+      <Suspense fallback={<ListSkeleton label="Loading opportunities..." />}>
         <OpportunityList searchParams={searchParams} />
       </Suspense>
     </div>
@@ -56,108 +49,108 @@ async function OpportunityList({
   searchParams,
 }: Pick<PageProps<"/">, "searchParams">) {
   await connection();
-  const { type: requested, remote } = await searchParams;
-  const type = OPPORTUNITY_TYPES.find((value) => value === requested);
+  const params = await searchParams;
+  const filters: Filters = {
+    type: OPPORTUNITY_TYPES.find((value) => value === params.type),
+    search: typeof params.q === "string" ? params.q.trim().slice(0, 100) : "",
+    hideClosed: params.remote === "eligible",
+  };
+  const limit = Math.max(PAGE_SIZE, Math.trunc(Number(params.show)) || 0);
   const today = todayIso();
-  const allRows = await listOpportunities(today, type);
-  const hideClosed = remote === "eligible";
-  const openRows = allRows.filter((row) => !isClosedToNigeria(row.opportunity));
-  const closedCount = allRows.length - openRows.length;
-  const rows = hideClosed ? openRows : allRows;
+
+  const found = (await listOpportunities(today)).filter((row) =>
+    matchesSearch(row.opportunity, filters.search),
+  );
+  const visible = filters.hideClosed
+    ? found.filter((row) => !isClosedToNigeria(row.opportunity))
+    : found;
+  const ofType = (rows: typeof found, type?: OpportunityType) =>
+    type ? rows.filter((row) => row.opportunity.type === type) : rows;
+
+  const rows = ofType(visible, filters.type);
+  const closedCount = ofType(found, filters.type).filter((row) =>
+    isClosedToNigeria(row.opportunity),
+  ).length;
+  const groups = limitGroups(groupListings(rows, today), limit);
+  const filtered = Boolean(filters.search || filters.hideClosed || filters.type);
 
   return (
     <>
-      <nav aria-label="Filter by type" className="flex flex-wrap gap-2">
-        {FILTERS.map((filter) => (
-          <Link
-            key={filter.label}
-            href={listHref(filter.type, hideClosed)}
-            aria-current={filter.type === type ? "page" : undefined}
-            className={buttonVariants({
-              variant: filter.type === type ? "default" : "outline",
-            })}
-          >
-            {filter.label}
-          </Link>
-        ))}
-      </nav>
-      {closedCount > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {hideClosed
-            ? `Hiding ${closedCount} remote jobs that do not list Nigeria. `
-            : `${closedCount} remote jobs do not list Nigeria. `}
-          <Link
-            href={listHref(type, !hideClosed)}
-            className="text-link underline underline-offset-4"
-          >
-            {hideClosed ? "Show them" : "Hide them"}
-          </Link>
-        </p>
-      )}
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground">
-          {hideClosed && closedCount > 0
-            ? "Everything here is hidden by the filter."
-            : "Nothing here yet. Run the collector or add an opportunity above."}
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-4">
-          {rows.map(({ opportunity, applicationId }) => (
-            <li key={opportunity.id}>
-              <Card>
-                <CardContent className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <h2 className="text-base font-semibold break-words">
-                      <a
-                        href={opportunity.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-link underline-offset-4 hover:underline"
-                      >
-                        {opportunity.title}
-                      </a>
-                    </h2>
-                    <p className="text-muted-foreground">
-                      {TYPE_LABELS[opportunity.type]} from {opportunity.source}
-                    </p>
-                    <p>
-                      Deadline: <DeadlineLabel deadline={opportunity.deadline} today={today} />
-                    </p>
-                    {(opportunity.type === "scholarship" || opportunity.funding) && (
-                      <p>
-                        Funding:{" "}
-                        {opportunity.funding ?? (
-                          <span className="text-muted-foreground italic">Unconfirmed</span>
-                        )}
-                      </p>
-                    )}
-                    {opportunity.tags.length > 0 && (
-                      <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
-                        {opportunity.tags.map((tag) => (
-                          <li key={tag}>
-                            <Badge className="bg-tag text-tag-foreground">{tag}</Badge>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  {applicationId ? (
-                    <Link href="/tracker" className={buttonVariants({ variant: "outline" })}>
-                      In tracker
-                    </Link>
-                  ) : (
-                    <form action={trackOpportunity}>
-                      <input type="hidden" name="opportunityId" value={opportunity.id} />
-                      <Button type="submit" aria-label={`Track ${opportunity.title}`}>
-                        Track
-                      </Button>
-                    </form>
-                  )}
-                </CardContent>
-              </Card>
-            </li>
+      <div className="flex flex-col gap-4">
+        <OpportunitySearch {...filters} closedCount={closedCount} />
+        <nav aria-label="Filter by type" className="flex gap-1 border-b">
+          {TABS.map(({ type, label }) => (
+            <Link
+              key={label}
+              href={listHref({ ...filters, type })}
+              scroll={false}
+              aria-label={label}
+              aria-current={type === filters.type ? "page" : undefined}
+              className="-mb-px flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-2 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=page]:border-primary aria-[current=page]:text-foreground sm:px-3"
+            >
+              {label}
+              <span className="font-normal text-muted-foreground tabular-nums">
+                {ofType(visible, type).length}
+              </span>
+            </Link>
           ))}
-        </ul>
+        </nav>
+      </div>
+      <p role="status" className="sr-only">
+        {rows.length} {rows.length === 1 ? "opportunity" : "opportunities"} listed
+      </p>
+      {rows.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-14 text-center">
+          <p className="font-semibold">
+            {filtered ? "Nothing matches these filters" : "Nothing here yet"}
+          </p>
+          <p className="max-w-md text-sm text-muted-foreground">
+            {filtered
+              ? "Try a shorter search, or clear the filters to see everything."
+              : "Run the collector to find opportunities, or add one you already know about."}
+          </p>
+          {filtered && (
+            <Link href="/" className={buttonVariants({ variant: "outline" })}>
+              Clear filters
+            </Link>
+          )}
+        </div>
+      ) : (
+        groups.map((group) => (
+          <section key={group.title} aria-label={group.title} className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">
+              {group.title}{" "}
+              <span className="text-base font-normal text-muted-foreground tabular-nums">
+                {group.total}
+              </span>
+            </h2>
+            <ul className="divide-y rounded-xl border bg-card">
+              {group.rows.map(({ opportunity, applicationId }) => (
+                <OpportunityRow
+                  key={opportunity.id}
+                  opportunity={opportunity}
+                  tracked={applicationId !== null}
+                  today={today}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+      {rows.length > limit && (
+        <div className="flex flex-col items-center gap-2">
+          <p className="text-sm text-muted-foreground">
+            Showing {limit} of {rows.length}
+          </p>
+          <Link
+            href={listHref(filters, limit + PAGE_SIZE)}
+            scroll={false}
+            replace
+            className={buttonVariants({ variant: "outline" })}
+          >
+            Show more
+          </Link>
+        </div>
       )}
     </>
   );

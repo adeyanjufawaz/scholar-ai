@@ -1,25 +1,26 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState } from "react";
 import { errorProps, FormField, selectClass } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OPPORTUNITY_TYPES, TYPE_LABELS } from "@/lib/constants";
-import { addOpportunity } from "@/server/actions";
+import { addOpportunity, type FormState } from "@/server/actions";
 
-export function OpportunityForm() {
-  const [state, action, pending] = useActionState(addOpportunity, null);
-  const form = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state?.ok) form.current?.reset();
-  }, [state]);
+export function OpportunityForm({ onAdded }: { onAdded: () => void }) {
+  const [state, action, pending] = useActionState(
+    async (previous: FormState | null, data: FormData) => {
+      const result = await addOpportunity(previous, data);
+      if (result.ok) onAdded();
+      return result;
+    },
+    null,
+  );
 
   const errors = state?.errors;
 
   return (
     <form
-      ref={form}
       action={action}
       // Dispatching by hand stops React clearing the fields after an error.
       onSubmit={(event) => {
@@ -61,8 +62,8 @@ export function OpportunityForm() {
         <Button type="submit" disabled={pending}>
           {pending ? "Adding..." : "Add opportunity"}
         </Button>
-        <p role="status" className={state?.ok ? "text-sm" : "text-sm text-urgent"}>
-          {pending ? "" : state?.message}
+        <p role="status" className="text-sm text-urgent">
+          {pending || state?.ok ? "" : state?.message}
         </p>
       </div>
     </form>

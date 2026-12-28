@@ -5,7 +5,7 @@ async function addOpportunity(
   values: { title: string; url: string; type?: string; deadline?: string; source?: string; tags?: string },
 ) {
   await page.goto("/");
-  await page.getByText("Add an opportunity", { exact: true }).click();
+  await page.getByRole("button", { name: "Add an opportunity" }).click();
   await page.getByLabel("Title").fill(values.title);
   await page.getByLabel("Type", { exact: true }).selectOption(values.type ?? "scholarship");
   await page.getByLabel("Link", { exact: true }).fill(values.url);
@@ -29,6 +29,7 @@ test("adds, tracks and updates an opportunity with no deadline", async ({ page }
   await card(page, title).getByRole("link", { name: "In tracker" }).click();
 
   const tracked = card(page, title);
+  await tracked.getByText("Update application").click();
   await tracked.getByLabel("Status").selectOption("submitted");
   await tracked.getByLabel("Date sent").fill("2026-12-01");
   await tracked.getByLabel("Notes").fill("Sent the transcript");
@@ -36,6 +37,8 @@ test("adds, tracks and updates an opportunity with no deadline", async ({ page }
   await expect(tracked.getByText("Saved.", { exact: true })).toBeVisible();
 
   await page.reload();
+  await expect(tracked).toContainText("Sent 1 Dec 2026");
+  await tracked.getByText("Update application").click();
   await expect(tracked.getByLabel("Status")).toHaveValue("submitted");
   await expect(tracked.getByLabel("Date sent")).toHaveValue("2026-12-01");
   await expect(tracked.getByLabel("Notes")).toHaveValue("Sent the transcript");
@@ -67,7 +70,7 @@ test("filters by type and lists open deadlines before unconfirmed and closed", a
   }
   await page.getByRole("link", { name: "Graduate roles" }).click();
   await expect(page.getByRole("link", { name: "Graduate roles" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText([
     "Role sooner",
     "Role later",
     "Role unconfirmed",
@@ -83,10 +86,30 @@ test("filters by type and lists open deadlines before unconfirmed and closed", a
   });
   await expect(page.getByText("Opportunity added.")).toBeVisible();
   await page.getByRole("link", { name: "Graduate roles" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
-  await page.getByRole("link", { name: "Hide them" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(4);
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(5);
+  await page.getByLabel(/^Hide 1 remote job/).check();
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
   await expect(page.getByRole("heading", { name: "Role abroad" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Show them" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
+  await page.getByLabel(/^Hide 1 remote job/).uncheck();
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(5);
+});
+
+test("searches by title and tag, and clears a search with no results", async ({ page }) => {
+  await addOpportunity(page, {
+    title: "Zephyr fellowship",
+    url: "https://example.org/zephyr",
+    tags: "norway",
+  });
+  await expect(page.getByText("Opportunity added.")).toBeVisible();
+
+  const search = page.getByLabel("Search opportunities");
+  await search.fill("zephyr NORWAY");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Zephyr fellowship"]);
+  await expect(page).toHaveURL(/q=zephyr/);
+
+  await search.fill("no such thing");
+  await expect(page.getByText("Nothing matches these filters")).toBeVisible();
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(card(page, "Zephyr fellowship")).toBeVisible();
+  await expect(search).toHaveValue("");
 });
