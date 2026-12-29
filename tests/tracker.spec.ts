@@ -22,24 +22,26 @@ test("adds, tracks and updates an opportunity with no deadline", async ({ page }
   const title = "Unconfirmed award";
   await addOpportunity(page, { title, url: "https://example.org/unconfirmed" });
   await expect(page.getByText("Opportunity added.")).toBeVisible();
-  await expect(card(page, title)).toContainText("Deadline: Unconfirmed");
-  await expect(card(page, title)).toContainText("Funding: Unconfirmed");
+  await expect(card(page, title)).toContainText(/Deadline\s*Unconfirmed/);
+  await expect(card(page, title)).toContainText(/Funding\s*Unconfirmed/);
 
   await page.getByRole("button", { name: `Track ${title}` }).click();
   await card(page, title).getByRole("link", { name: "In tracker" }).click();
 
   const tracked = card(page, title);
-  await tracked.getByText("Update application").click();
-  await tracked.getByLabel("Status").selectOption("submitted");
+  const submitted = tracked.getByRole("button", { name: "Submitted" });
+  await submitted.click();
+  await expect(submitted).toHaveAttribute("aria-pressed", "true");
+  await tracked.getByText("Date sent and notes").click();
   await tracked.getByLabel("Date sent").fill("2026-12-01");
   await tracked.getByLabel("Notes").fill("Sent the transcript");
-  await tracked.getByRole("button", { name: "Save" }).click();
+  await tracked.getByRole("button", { name: "Save", exact: true }).click();
   await expect(tracked.getByText("Saved.", { exact: true })).toBeVisible();
 
   await page.reload();
   await expect(tracked).toContainText("Sent 1 Dec 2026");
-  await tracked.getByText("Update application").click();
-  await expect(tracked.getByLabel("Status")).toHaveValue("submitted");
+  await tracked.getByText("Date sent and notes").click();
+  await expect(submitted).toHaveAttribute("aria-pressed", "true");
   await expect(tracked.getByLabel("Date sent")).toHaveValue("2026-12-01");
   await expect(tracked.getByLabel("Notes")).toHaveValue("Sent the transcript");
 });
@@ -74,8 +76,10 @@ test("filters by type and lists open deadlines before unconfirmed and closed", a
     "Role sooner",
     "Role later",
     "Role unconfirmed",
-    "Role closed",
   ]);
+  await page.getByText("Show 1 closed").click();
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
+  await expect(page.getByRole("heading", { name: "Role closed" })).toBeVisible();
 
   await addOpportunity(page, {
     title: "Role abroad",
@@ -86,12 +90,14 @@ test("filters by type and lists open deadlines before unconfirmed and closed", a
   });
   await expect(page.getByText("Opportunity added.")).toBeVisible();
   await page.getByRole("link", { name: "Graduate roles" }).click();
-  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(5);
-  await page.getByLabel(/^Hide 1 remote job/).check();
-  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
-  await expect(page.getByRole("heading", { name: "Role abroad" })).toHaveCount(0);
-  await page.getByLabel(/^Hide 1 remote job/).uncheck();
-  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(5);
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(3);
+  const abroad = page.getByRole("heading", { name: "Role abroad" });
+  await expect(abroad).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Remote roles that do not list Nigeria" })
+    .getByText("Show 1")
+    .click();
+  await expect(abroad).toBeVisible();
 });
 
 test("searches by title and tag, and clears a search with no results", async ({ page }) => {
@@ -108,8 +114,8 @@ test("searches by title and tag, and clears a search with no results", async ({ 
   await expect(page).toHaveURL(/q=zephyr/);
 
   await search.fill("no such thing");
-  await expect(page.getByText("Nothing matches these filters")).toBeVisible();
-  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page.getByText("Nothing matches that search")).toBeVisible();
+  await page.getByRole("link", { name: "Clear search" }).click();
   await expect(card(page, "Zephyr fellowship")).toBeVisible();
   await expect(search).toHaveValue("");
 });

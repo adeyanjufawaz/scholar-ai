@@ -2,17 +2,24 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { OpportunityForm } from "@/components/opportunity-form";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export function AddOpportunity() {
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState(false);
 
+  useEffect(() => {
+    if (!added) return;
+    const timer = setTimeout(() => setAdded(false), 5000);
+    return () => clearTimeout(timer);
+  }, [added]);
+
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <p role="status" className="text-sm text-good empty:sr-only">
+    <>
+      <p role="status" className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-lg bg-foreground px-4 py-3 text-sm font-medium text-background shadow-lg empty:sr-only">
         {added ? "Opportunity added." : ""}
       </p>
       <Dialog.Root
@@ -22,9 +29,14 @@ export function AddOpportunity() {
           if (next) setAdded(false);
         }}
       >
-        <Dialog.Trigger className={buttonVariants()}>
+        <Dialog.Trigger
+          className={cn(
+            buttonVariants(),
+            "bg-marigold text-marigold-foreground hover:bg-marigold/85 focus-visible:ring-band-foreground max-sm:size-11 max-sm:px-0",
+          )}
+        >
           <Plus aria-hidden />
-          Add an opportunity
+          <span className="max-sm:sr-only">Add an opportunity</span>
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-20 bg-black/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
@@ -52,6 +64,6 @@ export function AddOpportunity() {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-    </div>
+    </>
   );
 }

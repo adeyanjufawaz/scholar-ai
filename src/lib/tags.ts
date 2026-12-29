@@ -6,7 +6,7 @@ const WARNINGS: Record<string, string> = {
   "check funding": "Funding unconfirmed",
 };
 
-const GOOD = ["open to nigeria", "worldwide"];
+const GOOD = ["open to nigeria", "worldwide", "computer science"];
 const LOWERCASE = ["and", "countries", "of", "only", "the", "to"];
 
 /** How a stored lowercase tag is worded and highlighted. */

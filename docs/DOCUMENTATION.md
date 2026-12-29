@@ -23,13 +23,12 @@ Then open http://localhost:3000. After the first time, only `npm run db:up` and 
 Your data lives in a Docker volume and survives restarts. `docker compose down -v` deletes it permanently.
 
 ## Using the app
-- **Opportunities (`/`)**: search, filter by type, add an opportunity, and choose Track to start an application. Search looks at the title, source, funding and tags. The same link cannot be added twice.
-- **Remote jobs**: tick "Hide remote jobs that do not list Nigeria" to hide remote jobs that do not accept applicants in Nigeria. On-site jobs abroad stay visible.
-- **Tracker (`/tracker`)**: see how many applications are at each status. Choose "Update application" to edit the status, date sent and notes, then Save.
+- **Opportunities (`/`)**: the four nearest deadlines lead the page. Below them, listings are grouped: other deadlines, scholarships with no confirmed deadline, remote roles open to Nigeria or worldwide, other roles, remote roles that do not list Nigeria, and closed. The last two are folded away until you open them.
+- **Search and filter**: search looks at the title, source, funding and tags, and opens the folded groups. The tabs filter by type.
+- **Track**: starts an application. The same link cannot be added twice.
+- **Tracker (`/tracker`)**: click a stage to move an application to it. Open "Date sent and notes" to edit those, then Save.
 
-A blank deadline or funding field is shown as "Unconfirmed". The list is grouped: closing within 30 days, closing later, scholarships then graduate roles with no confirmed deadline, and closed. It shows 30 at a time.
-
-The tags `check eligibility` and `check funding` appear as amber "Eligibility unconfirmed" and "Funding unconfirmed" labels. `open to nigeria` and `worldwide` appear in green. The wording is in `src/lib/tags.ts`.
+A blank deadline or funding field is shown as "Unconfirmed". For roles, the note under the group heading says so. Groups are defined in `src/lib/opportunity-list.ts`, and tag wording in `src/lib/tags.ts`.
 
 | Deadline | Colour |
 |---|---|

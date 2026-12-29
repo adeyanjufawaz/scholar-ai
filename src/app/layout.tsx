@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
 import Link from "next/link";
+import { AddOpportunity } from "@/components/add-opportunity";
 import { MainNav } from "@/components/main-nav";
 import "./globals.css";
 
@@ -15,18 +16,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${schibsted.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="sticky top-0 z-10 border-b bg-card">
-          <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4">
+        <header className="sticky top-0 z-10 bg-band text-band-foreground">
+          <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 sm:gap-6">
             <Link
               href="/"
-              className="rounded-sm text-lg font-bold tracking-tight whitespace-nowrap text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="rounded-sm text-lg font-extrabold tracking-tight whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-marigold"
             >
               Scholar AI
             </Link>
             <MainNav />
+            <div className="ml-auto">
+              <AddOpportunity />
+            </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+        <main className="flex-1">{children}</main>
       </body>
     </html>
   );

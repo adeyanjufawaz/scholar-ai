@@ -7,6 +7,7 @@ it.each([
   ["27 countries", "27 countries", "plain"],
   ["mentions nigeria", "Mentions Nigeria", "plain"],
   ["open to nigeria", "Open to Nigeria", "good"],
+  ["computer science", "Computer Science", "good"],
   ["check eligibility", "Eligibility unconfirmed", "warning"],
   ["constructor", "Constructor", "plain"],
 ])("shows %s as %s (%s)", (tag, label, tone) => {

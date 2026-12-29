@@ -1,5 +1,6 @@
 import type { OpportunityType } from "./constants";
 import { describeDeadline } from "./deadline";
+import { isClosedToNigeria } from "./eligibility";
 
 type Listing = {
   type: OpportunityType;
@@ -18,47 +19,47 @@ export function matchesSearch(listing: Listing, search: string): boolean {
   return search.toLowerCase().split(/\s+/).every((word) => text.includes(word));
 }
 
-const GROUPS = [
-  "Closing within 30 days",
-  "Closing later",
-  "Scholarships with no confirmed deadline",
-  "Graduate roles with no confirmed deadline",
-  "Closed",
-] as const;
+/** `preview` is how many are shown before "Show more". */
+const GROUPS = {
+  dated: { title: "With a deadline", preview: 12 },
+  scholarships: { title: "Scholarships with no confirmed deadline", preview: 12 },
+  open: { title: "Remote roles open to Nigeria or worldwide", preview: 10 },
+  roles: { title: "Other graduate roles", preview: 10 },
+  limited: { title: "Remote roles that do not list Nigeria", preview: 0 },
+  closed: { title: "Closed", preview: 0 },
+} as const;
+export type GroupKey = keyof typeof GROUPS;
 
-function groupOf(listing: Listing, today: string): (typeof GROUPS)[number] {
-  switch (describeDeadline(listing.deadline, today).level) {
-    case "urgent":
-    case "soon":
-      return GROUPS[0];
-    case "open":
-      return GROUPS[1];
-    case "unconfirmed":
-      return listing.type === "scholarship" ? GROUPS[2] : GROUPS[3];
-    case "closed":
-      return GROUPS[4];
-  }
+function groupOf(listing: Listing, today: string): GroupKey {
+  const { level } = describeDeadline(listing.deadline, today);
+  if (level === "closed") return "closed";
+  if (level !== "unconfirmed") return "dated";
+  if (listing.type === "scholarship") return "scholarships";
+  if (isClosedToNigeria(listing)) return "limited";
+  return listing.tags.some((tag) => tag === "open to nigeria" || tag === "worldwide")
+    ? "open"
+    : "roles";
 }
 
-/** Splits listings into headed groups, most pressing first. Order inside a group is kept. */
-export function groupListings<Row extends { opportunity: Listing }>(
-  rows: Row[],
-  today: string,
-): { title: string; rows: Row[] }[] {
-  return GROUPS.map((title) => ({
-    title,
-    rows: rows.filter((row) => groupOf(row.opportunity, today) === title),
-  })).filter((group) => group.rows.length > 0);
-}
-
-/** Keeps the first `limit` rows across all groups. */
-export function limitGroups<Row>(groups: { title: string; rows: Row[] }[], limit: number) {
-  let left = limit;
-  return groups
-    .map((group) => {
-      const rows = group.rows.slice(0, left);
-      left -= rows.length;
-      return { title: group.title, total: group.rows.length, rows };
-    })
+/** Splits listings into groups, most useful first. Order inside a group is kept. */
+export function groupListings<Row extends { opportunity: Listing }>(rows: Row[], today: string) {
+  return (Object.keys(GROUPS) as GroupKey[])
+    .map((key) => ({
+      key,
+      ...GROUPS[key],
+      rows: rows.filter((row) => groupOf(row.opportunity, today) === key),
+    }))
     .filter((group) => group.rows.length > 0);
+}
+
+const NAMES_EMPLOYER = ["Himalayas", "Arbeitnow", "Arbeitnow UK"];
+
+/** The collector saves roles as "Role at Company". Typed-in titles are left whole. */
+export function splitRole({ title, source }: { title: string; source: string }): {
+  role: string;
+  company?: string;
+} {
+  const at = title.lastIndexOf(" at ");
+  if (at < 1 || !NAMES_EMPLOYER.includes(source)) return { role: title };
+  return { role: title.slice(0, at), company: title.slice(at + 4) };
 }

@@ -1,9 +1,16 @@
 import { expect, it } from "vitest";
-import { groupListings, limitGroups, matchesSearch } from "./opportunity-list";
+import { groupListings, matchesSearch, splitRole } from "./opportunity-list";
 
-const today = "2027-03-01";
-const listing = (title: string, deadline: string | null, type: "scholarship" | "graduate" = "scholarship") => ({
-  opportunity: { type, title, deadline, source: "Scholars4Dev", funding: null, tags: ["uk", "masters"] },
+const listing = (title: string, values: Partial<Parameters<typeof matchesSearch>[0]> = {}) => ({
+  opportunity: {
+    type: "scholarship" as const,
+    title,
+    deadline: null,
+    source: "Scholars4Dev",
+    funding: null,
+    tags: ["uk", "masters"],
+    ...values,
+  },
 });
 
 it.each([
@@ -13,27 +20,37 @@ it.each([
   ["scholars4dev", true],
   ["oxford sweden", false],
 ])("search %j matches: %s", (search, expected) => {
-  expect(matchesSearch(listing("Oxford award", null).opportunity, search)).toBe(expected);
+  expect(matchesSearch(listing("Oxford award").opportunity, search)).toBe(expected);
 });
 
-const rows = [
-  listing("role", null, "graduate"),
-  listing("later", "2027-09-01"),
-  listing("soon", "2027-03-10"),
-  listing("closed", "2027-01-01"),
-  listing("award", null),
-];
-const titles = (groups: { rows: typeof rows }[]) =>
-  groups.map((group) => group.rows.map((row) => row.opportunity.title));
-
-it("groups the most pressing listings first and drops empty groups", () => {
-  expect(titles(groupListings(rows, today))).toEqual([["soon"], ["later"], ["award"], ["role"], ["closed"]]);
-  expect(groupListings([rows[2]], today)).toHaveLength(1);
-});
-
-it("limits rows across groups but keeps each group's total", () => {
-  const group = { title: "A", rows: [1, 2, 3] };
-  expect(limitGroups([group, { title: "B", rows: [4] }], 2)).toEqual([
-    { title: "A", total: 3, rows: [1, 2] },
+it("groups the most useful listings first and drops empty groups", () => {
+  const role = { type: "graduate" as const, source: "Himalayas" };
+  const rows = [
+    listing("limited", { ...role, tags: ["remote", "india only"] }),
+    listing("on site", { ...role, source: "Arbeitnow", tags: ["berlin"] }),
+    listing("anywhere", { ...role, tags: ["remote", "worldwide"] }),
+    listing("closed", { deadline: "2027-01-01" }),
+    listing("award"),
+    listing("dated", { deadline: "2027-03-01" }),
+  ];
+  const groups = groupListings(rows, "2027-03-01");
+  expect(groups.map((group) => [group.key, ...group.rows.map((row) => row.opportunity.title)])).toEqual([
+    ["dated", "dated"],
+    ["scholarships", "award"],
+    ["open", "anywhere"],
+    ["roles", "on site"],
+    ["limited", "limited"],
+    ["closed", "closed"],
   ]);
+  expect(groupListings([rows[4]], "2027-03-01")).toHaveLength(1);
+});
+
+it("separates the employer only in collected roles", () => {
+  expect(splitRole({ title: "Look at Me Engineer at Acme", source: "Himalayas" })).toEqual({
+    role: "Look at Me Engineer",
+    company: "Acme",
+  });
+  expect(splitRole({ title: "Research at Oxford", source: "A friend" })).toEqual({
+    role: "Research at Oxford",
+  });
 });

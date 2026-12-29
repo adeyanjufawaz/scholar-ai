@@ -22,6 +22,7 @@ describe("describeDeadline", () => {
     expect(describeDeadline("2027-03-02", today)).toMatchObject({
       date: "2 Mar 2027",
       note: "1 day left",
+      days: 1,
     });
     expect(describeDeadline(null, today).label).toBe("Unconfirmed");
   });
