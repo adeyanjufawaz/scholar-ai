@@ -1,164 +1,185 @@
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { DeadlineLabel } from "@/components/deadline-label";
-import { OpportunityForm } from "@/components/opportunity-form";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import {
-  OPPORTUNITY_TYPES,
-  TYPE_LABELS,
-  type OpportunityType,
-} from "@/lib/constants";
-import { todayIso } from "@/lib/deadline";
-import { isClosedToNigeria } from "@/lib/eligibility";
-import { trackOpportunity } from "@/server/actions";
+import { Band, headlineClass, PageSkeleton } from "@/components/band";
+import { DeadlineCard, OpportunityCard, RoleRow } from "@/components/opportunity-items";
+import { OpportunitySearch } from "@/components/opportunity-search";
+import { buttonVariants } from "@/components/ui/button";
+import { OPPORTUNITY_TYPES, type OpportunityType } from "@/lib/constants";
+import { describeDeadline, SOON_DAYS, todayIso } from "@/lib/deadline";
+import { groupListings, matchesSearch, type GroupKey } from "@/lib/opportunity-list";
 import { listOpportunities } from "@/server/queries";
 
-const FILTERS = [
+const TOP_DEADLINES = 4;
+
+const TABS = [
   { type: undefined, label: "All" },
   { type: "scholarship", label: "Scholarships" },
   { type: "graduate", label: "Graduate roles" },
 ] as const;
 
-function listHref(type: OpportunityType | undefined, hideClosed: boolean) {
+const NOTES: Partial<Record<GroupKey, string>> = {
+  open: "According to Himalayas. Deadlines are unconfirmed, so check each advert.",
+  roles: "Deadlines are unconfirmed, so check each advert.",
+  limited: "Himalayas lists other countries for these. Deadlines are unconfirmed.",
+};
+
+type Row = Awaited<ReturnType<typeof listOpportunities>>[number];
+
+function listHref(type: OpportunityType | undefined, search: string) {
   const query = new URLSearchParams();
   if (type) query.set("type", type);
-  if (hideClosed) query.set("remote", "eligible");
+  if (search) query.set("q", search);
   return query.size ? `/?${query}` : "/";
+}
+
+function headline(rows: Row[], search: string, today: string, type?: OpportunityType) {
+  if (search) return `${rows.length} ${rows.length === 1 ? "result" : "results"} for “${search}”`;
+  if (rows.length === 0) return "Nothing here yet";
+  const soon = rows.filter(({ opportunity }) => {
+    const { days } = describeDeadline(opportunity.deadline, today);
+    return days !== undefined && days >= 0 && days <= SOON_DAYS;
+  }).length;
+  if (soon > 0) return `${soon} ${soon === 1 ? "deadline" : "deadlines"} in the next ${SOON_DAYS} days`;
+  const [one, many] =
+    type === "graduate"
+      ? ["graduate role", "graduate roles"]
+      : type === "scholarship"
+        ? ["scholarship", "scholarships"]
+        : ["opportunity", "opportunities"];
+  return `${rows.length} ${rows.length === 1 ? one : many} to explore`;
 }
 
 export default function OpportunitiesPage({ searchParams }: PageProps<"/">) {
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Opportunities</h1>
-      <Card>
-        <CardContent>
-          <details>
-            <summary className="cursor-pointer font-medium text-link">
-              Add an opportunity
-            </summary>
-            <div className="pt-4">
-              <OpportunityForm />
-            </div>
-          </details>
-        </CardContent>
-      </Card>
-      <Suspense fallback={<p className="text-muted-foreground">Loading opportunities...</p>}>
-        <OpportunityList searchParams={searchParams} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<PageSkeleton label="Loading opportunities..." />}>
+      <Opportunities searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function OpportunityList({
-  searchParams,
-}: Pick<PageProps<"/">, "searchParams">) {
+async function Opportunities({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await connection();
-  const { type: requested, remote } = await searchParams;
-  const type = OPPORTUNITY_TYPES.find((value) => value === requested);
+  const params = await searchParams;
+  const type = OPPORTUNITY_TYPES.find((value) => value === params.type);
+  const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const today = todayIso();
-  const allRows = await listOpportunities(today, type);
-  const hideClosed = remote === "eligible";
-  const openRows = allRows.filter((row) => !isClosedToNigeria(row.opportunity));
-  const closedCount = allRows.length - openRows.length;
-  const rows = hideClosed ? openRows : allRows;
+
+  const found = (await listOpportunities(today)).filter((row) =>
+    matchesSearch(row.opportunity, search),
+  );
+  const ofType = (value?: OpportunityType) =>
+    value ? found.filter((row) => row.opportunity.type === value) : found;
+  const rows = ofType(type);
+
+  // The nearest deadlines lead the page. A search shows plain results instead.
+  const allGroups = groupListings(rows, today);
+  const top = search
+    ? []
+    : (allGroups.find((group) => group.key === "dated")?.rows.slice(0, TOP_DEADLINES) ?? []);
+  const groups = groupListings(rows.filter((row) => !top.includes(row)), today);
 
   return (
     <>
-      <nav aria-label="Filter by type" className="flex flex-wrap gap-2">
-        {FILTERS.map((filter) => (
-          <Link
-            key={filter.label}
-            href={listHref(filter.type, hideClosed)}
-            aria-current={filter.type === type ? "page" : undefined}
-            className={buttonVariants({
-              variant: filter.type === type ? "default" : "outline",
-            })}
-          >
-            {filter.label}
-          </Link>
+      <Band>
+        <h1 aria-live="polite" className={headlineClass}>
+          {headline(rows, search, today, type)}
+        </h1>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <OpportunitySearch type={type} search={search} />
+          <nav aria-label="Filter by type" className="flex gap-1 max-sm:-mx-2">
+            {TABS.map((tab) => (
+              <Link
+                key={tab.label}
+                href={listHref(tab.type, search)}
+                scroll={false}
+                aria-label={tab.label}
+                aria-current={tab.type === type ? "page" : undefined}
+                className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap text-band-muted outline-none transition-colors hover:text-band-foreground focus-visible:ring-3 focus-visible:ring-marigold aria-[current=page]:bg-band-raised aria-[current=page]:text-band-foreground sm:px-4"
+              >
+                {tab.label}
+                <span className="font-normal text-band-muted tabular-nums">{ofType(tab.type).length}</span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {top.length > 0 && (
+          <ul aria-label="Nearest deadlines" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {top.map((row) => (
+              <DeadlineCard key={row.opportunity.id} row={row} today={today} />
+            ))}
+          </ul>
+        )}
+      </Band>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-12 px-4 py-10">
+        {rows.length === 0 && (
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-lg font-semibold">
+              {search ? "Nothing matches that search" : "No opportunities saved"}
+            </p>
+            <p className="max-w-md text-muted-foreground">
+              {search
+                ? "Try one word, such as a country or a university."
+                : "Run the collector to find some, or add one you already know about."}
+            </p>
+            {search && (
+              <Link href={listHref(type, "")} className={buttonVariants({ variant: "outline" })}>
+                Clear search
+              </Link>
+            )}
+          </div>
+        )}
+        {groups.map(({ key, title, preview, rows: groupRows }) => (
+          <section key={key} aria-label={title} className="flex flex-col gap-4">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-balance">
+                {title}{" "}
+                <span className="font-normal text-muted-foreground tabular-nums">{groupRows.length}</span>
+              </h2>
+              {NOTES[key] && <p className="text-sm text-muted-foreground">{NOTES[key]}</p>}
+            </div>
+            {preview > 0 && <Items group={key} rows={groupRows.slice(0, preview)} today={today} />}
+            {groupRows.length > preview && (
+              // A search opens everything, so a match is never hidden.
+              <details key={search} open={Boolean(search)} className="group">
+                <summary
+                  className={buttonVariants({
+                    variant: "outline",
+                    className: "cursor-pointer list-none group-open:mb-4 [&::-webkit-details-marker]:hidden",
+                  })}
+                >
+                  <span className="group-open:hidden">
+                    Show {groupRows.length - preview} {preview > 0 ? "more" : key === "closed" ? "closed" : "roles"}
+                  </span>
+                  <span className="hidden group-open:inline">Hide</span>
+                  <ChevronDown aria-hidden className="group-open:rotate-180" />
+                </summary>
+                <Items group={key} rows={groupRows.slice(preview)} today={today} />
+              </details>
+            )}
+          </section>
         ))}
-      </nav>
-      {closedCount > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {hideClosed
-            ? `Hiding ${closedCount} remote jobs that do not list Nigeria. `
-            : `${closedCount} remote jobs do not list Nigeria. `}
-          <Link
-            href={listHref(type, !hideClosed)}
-            className="text-link underline underline-offset-4"
-          >
-            {hideClosed ? "Show them" : "Hide them"}
-          </Link>
-        </p>
-      )}
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground">
-          {hideClosed && closedCount > 0
-            ? "Everything here is hidden by the filter."
-            : "Nothing here yet. Run the collector or add an opportunity above."}
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-4">
-          {rows.map(({ opportunity, applicationId }) => (
-            <li key={opportunity.id}>
-              <Card>
-                <CardContent className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <h2 className="text-base font-semibold break-words">
-                      <a
-                        href={opportunity.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-link underline-offset-4 hover:underline"
-                      >
-                        {opportunity.title}
-                      </a>
-                    </h2>
-                    <p className="text-muted-foreground">
-                      {TYPE_LABELS[opportunity.type]} from {opportunity.source}
-                    </p>
-                    <p>
-                      Deadline: <DeadlineLabel deadline={opportunity.deadline} today={today} />
-                    </p>
-                    {(opportunity.type === "scholarship" || opportunity.funding) && (
-                      <p>
-                        Funding:{" "}
-                        {opportunity.funding ?? (
-                          <span className="text-muted-foreground italic">Unconfirmed</span>
-                        )}
-                      </p>
-                    )}
-                    {opportunity.tags.length > 0 && (
-                      <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
-                        {opportunity.tags.map((tag) => (
-                          <li key={tag}>
-                            <Badge className="bg-tag text-tag-foreground">{tag}</Badge>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  {applicationId ? (
-                    <Link href="/tracker" className={buttonVariants({ variant: "outline" })}>
-                      In tracker
-                    </Link>
-                  ) : (
-                    <form action={trackOpportunity}>
-                      <input type="hidden" name="opportunityId" value={opportunity.id} />
-                      <Button type="submit" aria-label={`Track ${opportunity.title}`}>
-                        Track
-                      </Button>
-                    </form>
-                  )}
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
+      </div>
     </>
+  );
+}
+
+function Items({ group, rows, today }: { group: GroupKey; rows: Row[]; today: string }) {
+  if (group === "open" || group === "roles" || group === "limited") {
+    return (
+      <ul className="divide-y rounded-xl border bg-card">
+        {rows.map((row) => (
+          <RoleRow key={row.opportunity.id} row={row} />
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <ul className="grid gap-4 md:grid-cols-2">
+      {rows.map((row) => (
+        <OpportunityCard key={row.opportunity.id} row={row} today={today} />
+      ))}
+    </ul>
   );
 }

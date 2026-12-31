@@ -23,11 +23,12 @@ Then open http://localhost:3000. After the first time, only `npm run db:up` and 
 Your data lives in a Docker volume and survives restarts. `docker compose down -v` deletes it permanently.
 
 ## Using the app
-- **Opportunities (`/`)**: add an opportunity, filter by type, and choose Track to start an application. The same link cannot be added twice.
-- **Remote jobs**: choose "Hide them" above the list to hide remote jobs that do not accept applicants in Nigeria. On-site jobs abroad stay visible.
-- **Tracker (`/tracker`)**: edit the status, date sent and notes, then Save.
+- **Opportunities (`/`)**: the four nearest deadlines lead the page. Below them, listings are grouped: other deadlines, scholarships with no confirmed deadline, remote roles open to Nigeria or worldwide, other roles, remote roles that do not list Nigeria, and closed. The last two are folded away until you open them.
+- **Search and filter**: search looks at the title, source, funding and tags, and opens the folded groups. The tabs filter by type.
+- **Track**: starts an application. The same link cannot be added twice.
+- **Tracker (`/tracker`)**: click a stage to move an application to it. Open "Date sent and notes" to edit those, then Save.
 
-A blank deadline or funding field is shown as "Unconfirmed". The list shows open deadlines first (soonest at the top), then unconfirmed, then closed.
+A blank deadline or funding field is shown as "Unconfirmed". For roles, the note under the group heading says so. Groups are defined in `src/lib/opportunity-list.ts`, and tag wording in `src/lib/tags.ts`.
 
 | Deadline | Colour |
 |---|---|

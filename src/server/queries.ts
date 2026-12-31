@@ -1,15 +1,13 @@
 import "server-only";
 import { asc, desc, eq, sql } from "drizzle-orm";
-import type { OpportunityType } from "@/lib/constants";
 import { getDb } from "./db";
 import { application, opportunity } from "./db/schema";
 
-export function listOpportunities(today: string, type?: OpportunityType) {
+export function listOpportunities(today: string) {
   return getDb()
     .select({ opportunity, applicationId: application.id })
     .from(opportunity)
     .leftJoin(application, eq(application.opportunityId, opportunity.id))
-    .where(type ? eq(opportunity.type, type) : undefined)
     .orderBy(
       // Open deadlines first, then unconfirmed, then closed.
       sql`case when ${opportunity.deadline} >= ${today}::date then 0

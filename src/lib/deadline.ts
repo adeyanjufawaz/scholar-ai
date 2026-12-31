@@ -15,7 +15,7 @@ export function todayIso(now = new Date()): string {
 export function describeDeadline(
   deadline: string | null,
   today: string,
-): { level: DeadlineLevel; label: string } {
+): { level: DeadlineLevel; label: string; days?: number; date?: string; note?: string } {
   if (!deadline) return { level: "unconfirmed", label: "Unconfirmed" };
 
   // Both are parsed as UTC midnight, so clock changes cannot shift the count.
@@ -25,9 +25,11 @@ export function describeDeadline(
     timeZone: "UTC",
   }).format(new Date(deadline));
 
-  if (days < 0) return { level: "closed", label: `${date} (closed)` };
+  if (days < 0) {
+    return { level: "closed", label: `${date} (closed)`, days, date, note: "closed" };
+  }
 
   const left = days === 0 ? "today" : days === 1 ? "1 day left" : `${days} days left`;
   const level = days <= URGENT_DAYS ? "urgent" : days <= SOON_DAYS ? "soon" : "open";
-  return { level, label: `${date} (${left})` };
+  return { level, label: `${date} (${left})`, days, date, note: left };
 }

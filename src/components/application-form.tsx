@@ -1,15 +1,11 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
-import { errorProps, FormField, selectClass } from "@/components/form-field";
+import { errorProps, FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  APPLICATION_STATUSES,
-  STATUS_LABELS,
-  type ApplicationStatus,
-} from "@/lib/constants";
+import type { ApplicationStatus } from "@/lib/constants";
 import { updateApplication } from "@/server/actions";
 
 export function ApplicationForm({
@@ -40,21 +36,8 @@ export function ApplicationForm({
       className="grid gap-4 sm:grid-cols-2"
     >
       <input type="hidden" name="id" value={id} />
-      <FormField id={field("status")} label="Status" errors={errors?.status}>
-        <select
-          id={field("status")}
-          name="status"
-          defaultValue={status}
-          className={selectClass}
-          {...errorProps(field("status"), errors?.status)}
-        >
-          {APPLICATION_STATUSES.map((value) => (
-            <option key={value} value={value}>
-              {STATUS_LABELS[value]}
-            </option>
-          ))}
-        </select>
-      </FormField>
+      {/* The steps above own the status. */}
+      <input type="hidden" name="status" value={status} />
       <FormField id={field("sentDate")} label="Date sent" errors={errors?.sentDate}>
         <Input
           id={field("sentDate")}
