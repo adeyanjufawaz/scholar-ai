@@ -4,18 +4,20 @@ A personal finder and application tracker for fully funded master's scholarships
 
 It gathers opportunities from public feeds and APIs, flags anything the source left unclear, and keeps track of the ones you apply for.
 
-> **Status:** in development, for local use only. There is no login yet, so do not deploy it: anyone with the address could read and change your data.
+> **Status:** in development. A deployed copy is private: only the owner's GitHub account can sign in.
 
 ## Features
 - **Opportunity list:** browse scholarships and graduate roles, filter by type, and see which deadlines are close.
 - **Application tracker:** follow each application from saved to accepted or rejected, with notes and the date sent.
 - **Collector:** gathers new listings from six sources and skips roundup posts, partly funded awards, internships and senior roles.
+- **Private by default:** production builds require a GitHub login, limited to one account.
 - **No guessing:** a deadline or funding detail that the source does not state clearly is marked as unconfirmed or tagged for checking.
 
 Always confirm the details on the official page before applying.
 
 ## Built with
 - TypeScript, Next.js, React and Tailwind CSS
+- Auth.js
 - PostgreSQL and Drizzle ORM
 - Python for the collector
 - Vitest, Playwright and pytest
@@ -55,7 +57,6 @@ npm run collect
 ## Planned
 - Daily automatic collection
 - Professors taking funded students, and their papers
-- Login
 - Email alerts
 - Deployment
 

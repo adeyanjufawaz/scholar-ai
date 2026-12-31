@@ -10,8 +10,9 @@ import {
 } from "@/lib/validation";
 import { getDb } from "./db";
 import { application, opportunity } from "./db/schema";
+import { requireOwner } from "./session";
 
-// These actions have no login check yet. Do not deploy before Auth.js is added.
+// Anyone can send a request to these actions, so each one must check the login first.
 
 export type FormState = {
   ok: boolean;
@@ -25,6 +26,7 @@ export async function addOpportunity(
   _previous: FormState | null,
   formData: FormData,
 ): Promise<FormState> {
+  await requireOwner();
   const parsed = opportunityInput.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     return {
@@ -53,6 +55,7 @@ export async function addOpportunity(
 }
 
 export async function trackOpportunity(formData: FormData): Promise<void> {
+  await requireOwner();
   const opportunityId = recordId.parse(formData.get("opportunityId"));
   await getDb()
     .insert(application)
@@ -66,6 +69,7 @@ export async function updateApplication(
   _previous: FormState | null,
   formData: FormData,
 ): Promise<FormState> {
+  await requireOwner();
   const parsed = applicationInput.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     return {

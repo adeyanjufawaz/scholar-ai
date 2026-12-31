@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { AUTH_ENV } from "./tests/session";
 
 const PORT = 3100;
 const baseURL = `http://localhost:${PORT}`;
@@ -18,6 +19,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     env: {
+      ...AUTH_ENV,
       DATABASE_URL: "postgres://scholar:scholar@127.0.0.1:5433/scholar_test",
     },
   },

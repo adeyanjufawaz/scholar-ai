@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { OWNER_ID, sessionCookie } from "./session";
+
+test.beforeEach(async ({ context }) => {
+  await context.addCookies([await sessionCookie(OWNER_ID)]);
+});
 
 async function addOpportunity(
   page: Page,
