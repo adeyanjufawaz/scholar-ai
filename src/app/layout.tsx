@@ -7,6 +7,8 @@ const schibsted = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["l
 export const metadata: Metadata = {
   title: { default: "Scholar AI", template: "%s | Scholar AI" },
   description: "Funded scholarships, graduate roles and application tracking.",
+  // There is no login, so ask search engines not to list the site.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

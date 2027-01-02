@@ -5,21 +5,18 @@ import { errorProps, FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { ApplicationStatus } from "@/lib/constants";
-import { updateApplication } from "@/server/actions";
+import { updateDetails } from "@/server/actions";
 
 export function ApplicationForm({
   id,
-  status,
   notes,
   sentDate,
 }: {
   id: number;
-  status: ApplicationStatus;
   notes: string;
   sentDate: string | null;
 }) {
-  const [state, action, pending] = useActionState(updateApplication, null);
+  const [state, action, pending] = useActionState(updateDetails, null);
   const errors = state?.errors;
   const field = (name: string) => `${name}-${id}`;
 
@@ -36,8 +33,6 @@ export function ApplicationForm({
       className="grid gap-4 sm:grid-cols-2"
     >
       <input type="hidden" name="id" value={id} />
-      {/* The steps above own the status. */}
-      <input type="hidden" name="status" value={status} />
       <FormField id={field("sentDate")} label="Date sent" errors={errors?.sentDate}>
         <Input
           id={field("sentDate")}

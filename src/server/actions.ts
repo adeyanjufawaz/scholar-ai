@@ -4,15 +4,15 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
-  applicationInput,
+  detailsInput,
   opportunityInput,
   recordId,
+  stageInput,
 } from "@/lib/validation";
 import { getDb } from "./db";
 import { application, opportunity } from "./db/schema";
-import { requireOwner } from "./session";
 
-// Anyone can send a request to these actions, so each one must check the login first.
+// There is no login: anyone who can open the app can call these, so validate all input.
 
 export type FormState = {
   ok: boolean;
@@ -26,7 +26,6 @@ export async function addOpportunity(
   _previous: FormState | null,
   formData: FormData,
 ): Promise<FormState> {
-  await requireOwner();
   const parsed = opportunityInput.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     return {
@@ -54,23 +53,36 @@ export async function addOpportunity(
   return { ok: true, message: "Opportunity added." };
 }
 
-export async function trackOpportunity(formData: FormData): Promise<void> {
-  await requireOwner();
-  const opportunityId = recordId.parse(formData.get("opportunityId"));
-  await getDb()
-    .insert(application)
-    .values({ opportunityId })
-    .onConflictDoNothing({ target: application.opportunityId });
-  revalidatePath("/");
-  revalidatePath("/tracker");
-}
+/** True if the row pointed to was deleted (Postgres foreign key violation). */
+const isMissingReference = (error: unknown) =>
+  error instanceof Error && (error.cause as { code?: unknown } | undefined)?.code === "23503";
 
-export async function updateApplication(
+export async function trackOpportunity(
   _previous: FormState | null,
   formData: FormData,
 ): Promise<FormState> {
-  await requireOwner();
-  const parsed = applicationInput.safeParse(Object.fromEntries(formData));
+  const removed = { ok: false, message: "This listing has been removed." };
+  const parsed = recordId.safeParse(formData.get("opportunityId"));
+  if (!parsed.success) return removed;
+
+  try {
+    await getDb()
+      .insert(application)
+      .values({ opportunityId: parsed.data })
+      .onConflictDoNothing({ target: application.opportunityId });
+  } catch (error) {
+    if (isMissingReference(error)) return removed;
+    throw error;
+  }
+
+  revalidatePath("/");
+  revalidatePath("/tracker");
+  return { ok: true, message: "Tracked." };
+}
+
+async function saveApplication(
+  parsed: z.ZodSafeParseResult<z.infer<typeof stageInput> | z.infer<typeof detailsInput>>,
+): Promise<FormState> {
   if (!parsed.success) {
     return {
       ok: false,
@@ -92,4 +104,18 @@ export async function updateApplication(
 
   revalidatePath("/tracker");
   return { ok: true, message: "Saved." };
+}
+
+export async function updateStage(
+  _previous: FormState | null,
+  formData: FormData,
+): Promise<FormState> {
+  return saveApplication(stageInput.safeParse(Object.fromEntries(formData)));
+}
+
+export async function updateDetails(
+  _previous: FormState | null,
+  formData: FormData,
+): Promise<FormState> {
+  return saveApplication(detailsInput.safeParse(Object.fromEntries(formData)));
 }

@@ -1,7 +1,7 @@
 # Scholar AI documentation
 
 ## Current state
-You can collect scholarships and graduate roles from six sources, add them by hand, filter them, and track applications. A deployed copy is private: only one GitHub account can sign in.
+You can collect scholarships and graduate roles from six sources, add them by hand, filter them, and track applications. There is no login: anyone with the link to a deployed copy can view and change everything.
 
 Not built yet: daily schedule for the collector, professors and papers, email alerts, Gmail sending, deployment.
 
@@ -72,18 +72,20 @@ The rules are in `collector/rules.py` and the sources in `collector/sources.py`.
 
 **Closed jobs.** After each run, saved Himalayas jobs that were not seen in that run are checked, up to 100 at a time. A job is deleted only when Himalayas confirms it has closed. Jobs in your tracker are never deleted. Other sources are not checked, because they offer no way to confirm a closure.
 
-## Login
-Production builds need a GitHub sign-in, and only the account whose numeric id is in `AUTH_OWNER_GITHUB_ID` is accepted. If that setting is missing, nobody gets in. `npm run dev` skips the login, so never expose the development server to the internet.
+## Access
+There is no login. Anyone who can open the app can read and change everything, including the tracker and notes. Keep private details out of the notes, and share the link with care. Search engines are asked not to list the site, but that does not keep people out.
 
-`src/proxy.ts` sends signed-out visitors to `/login`. The real protection is `requireOwner()` in `src/server/session.ts`: call it first in every new query and action.
+Add a login before building anything that sends email or stores professors' details.
 
 ## Deploying
 1. **Neon:** create a free project and copy its connection string.
 2. **Tables:** run `DATABASE_URL="<neon url>" npm run db:migrate`.
-3. **Vercel:** import the GitHub repository and set `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` and `AUTH_OWNER_GITHUB_ID` for Production.
-4. **GitHub OAuth app:** set the callback URL to `https://<your address>/api/auth/callback/github`.
+3. **Vercel:** import the GitHub repository and set `DATABASE_URL` for Production.
+4. **Your computer:** put the same `DATABASE_URL` in `.env.local`. Both copies then show the same data.
 
-Settings are explained in `.env.example`. Never commit real values.
+The collector still saves to the local Docker database, so its listings do not reach Neon yet.
+
+Never commit real values.
 
 ## How it fits together
 | Path | Purpose |
@@ -92,7 +94,6 @@ Settings are explained in `.env.example`. Never commit real values.
 | `src/components/` | Frontend: forms, cards and buttons |
 | `src/server/actions.ts` | Backend: everything the app writes to the database |
 | `src/server/queries.ts` | Backend: everything the app reads from the database |
-| `src/server/auth.ts`, `session.ts` | Backend: GitHub login and the owner check |
 | `src/server/db/` | Database: connection, tables and migrations |
 | `src/lib/` | Shared by both, such as input rules and deadline logic |
 | `collector/` | Python collector and its tests |
@@ -117,5 +118,5 @@ To change a table, edit `src/server/db/schema.ts`, then run `npm run db:generate
 ## Decisions
 - **2026-12-24, email:** professor emails will be approve-then-send. The app drafts, you approve each exact message, and it sends through Gmail. Resend is only for alerts to yourself.
 - **2026-12-24, database:** Docker Postgres for local development, Neon when the app is deployed.
-- **2026-12-31, login:** Auth.js with GitHub, limited to one account id. Sessions are signed cookies, so there are no login tables.
+- **2027-01-02, login:** none, by choice, so the app can be edited online without signing in. This replaced the GitHub login of 2026-12-31.
 - **2026-12-24, schema:** Drizzle owns the schema. The Python collector will only write rows.
