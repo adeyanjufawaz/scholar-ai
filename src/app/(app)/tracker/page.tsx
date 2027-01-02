@@ -107,13 +107,7 @@ function Application({ row: { application, opportunity }, today }: { row: Row; t
             {opportunity.title}
           </a>
         </h2>
-        <StagePicker
-          id={application.id}
-          title={opportunity.title}
-          status={application.status}
-          notes={application.notes}
-          sentDate={application.sentDate}
-        />
+        <StagePicker id={application.id} title={opportunity.title} status={application.status} />
         {(sent || application.sentDate || application.notes) && (
           <div className="flex flex-col gap-1 text-sm">
             {application.sentDate ? (
@@ -136,7 +130,6 @@ function Application({ row: { application, opportunity }, today }: { row: Row; t
           <div className="pt-3">
             <ApplicationForm
               id={application.id}
-              status={application.status}
               notes={application.notes}
               sentDate={application.sentDate}
             />

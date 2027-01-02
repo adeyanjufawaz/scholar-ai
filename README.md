@@ -4,7 +4,7 @@ A personal finder and application tracker for fully funded master's scholarships
 
 It gathers opportunities from public feeds and APIs, flags anything the source left unclear, and keeps track of the ones you apply for.
 
-> **Status:** in development, for local use only. There is no login yet, so do not deploy it: anyone with the address could read and change your data.
+> **Status:** in development. There is no login, so anyone who can open a deployed copy can view and change everything.
 
 ## Features
 - **Opportunity list:** browse scholarships and graduate roles, filter by type, and see which deadlines are close.
@@ -55,7 +55,6 @@ npm run collect
 ## Planned
 - Daily automatic collection
 - Professors taking funded students, and their papers
-- Login
 - Email alerts
 - Deployment
 

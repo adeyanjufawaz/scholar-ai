@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationInput, opportunityInput } from "./validation";
+import { detailsInput, opportunityInput, stageInput } from "./validation";
 
 const valid = {
   type: "scholarship",
@@ -37,20 +37,17 @@ describe("opportunityInput", () => {
   });
 });
 
-describe("applicationInput", () => {
-  const input = { id: "3", status: "submitted", notes: "", sentDate: "" };
+describe("stageInput and detailsInput", () => {
+  const form = { id: "3", status: "submitted", notes: " Sent ", sentDate: "" };
 
-  it("accepts a form submission", () => {
-    expect(applicationInput.parse(input)).toEqual({
-      id: 3,
-      status: "submitted",
-      notes: "",
-      sentDate: null,
-    });
+  it("each keep only their own fields", () => {
+    expect(stageInput.parse(form)).toEqual({ id: 3, status: "submitted" });
+    expect(detailsInput.parse(form)).toEqual({ id: 3, notes: "Sent", sentDate: null });
   });
 
-  it("rejects unknown statuses and bad ids", () => {
-    expect(applicationInput.safeParse({ ...input, status: "maybe" }).success).toBe(false);
-    expect(applicationInput.safeParse({ ...input, id: "0" }).success).toBe(false);
+  it("reject unknown statuses and bad ids", () => {
+    expect(stageInput.safeParse({ ...form, status: "maybe" }).success).toBe(false);
+    expect(stageInput.safeParse({ ...form, id: "0" }).success).toBe(false);
+    expect(detailsInput.safeParse({ ...form, id: "0" }).success).toBe(false);
   });
 });

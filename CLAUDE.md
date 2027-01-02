@@ -5,7 +5,7 @@ A personal finder for fully funded scholarships, professors taking funded studen
 
 ## Stack
 - TypeScript (strict), Next.js (App Router), Tailwind CSS, shadcn/ui
-- PostgreSQL on Neon (Docker Postgres for local development), Drizzle ORM, Zod, Auth.js
+- PostgreSQL on Neon (Docker Postgres for local development), Drizzle ORM, Zod
 - Python collector (`httpx`, `feedparser`), run daily by GitHub Actions
 - Resend (email alerts), Sentry (errors)
 - Vitest, Playwright, pytest

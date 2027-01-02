@@ -3,7 +3,7 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { application, opportunity } from "./db/schema";
 
-export function listOpportunities(today: string) {
+export async function listOpportunities(today: string) {
   return getDb()
     .select({ opportunity, applicationId: application.id })
     .from(opportunity)
@@ -18,7 +18,7 @@ export function listOpportunities(today: string) {
     );
 }
 
-export function listApplications() {
+export async function listApplications() {
   return getDb()
     .select({ application, opportunity })
     .from(application)

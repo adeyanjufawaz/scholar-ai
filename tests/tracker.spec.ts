@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { card, testDb } from "./helpers";
 
 async function addOpportunity(
   page: Page,
@@ -14,9 +15,6 @@ async function addOpportunity(
   if (values.deadline) await page.getByLabel(/^Deadline/).fill(values.deadline);
   await page.getByRole("button", { name: "Add opportunity" }).click();
 }
-
-const card = (page: Page, title: string) =>
-  page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title }) });
 
 test("adds, tracks and updates an opportunity with no deadline", async ({ page }) => {
   const title = "Unconfirmed award";
@@ -118,4 +116,55 @@ test("searches by title and tag, and clears a search with no results", async ({ 
   await page.getByRole("link", { name: "Clear search" }).click();
   await expect(card(page, "Zephyr fellowship")).toBeVisible();
   await expect(search).toHaveValue("");
+});
+
+test("an out-of-date page does not undo a newer stage, notes or sent date", async ({ page, context }) => {
+  const title = "Two tabs award";
+  await addOpportunity(page, { title, url: "https://example.org/two-tabs" });
+  await page.getByRole("button", { name: `Track ${title}` }).click();
+  await expect(card(page, title).getByRole("link", { name: "In tracker" })).toBeVisible();
+
+  const stale = await context.newPage();
+  await stale.goto("/tracker");
+  await expect(card(stale, title)).toBeVisible();
+  await page.goto("/tracker");
+  await card(page, title).getByText("Date sent and notes").click();
+  await card(page, title).getByLabel("Date sent").fill("2026-12-02");
+  await card(page, title).getByLabel("Notes").fill("Newer notes");
+  await card(page, title).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card(page, title).getByText("Saved.", { exact: true })).toBeVisible();
+
+  // The other tab still shows empty notes when it changes the stage.
+  const drafting = card(stale, title).getByRole("button", { name: "Drafting" });
+  await drafting.click();
+  await expect(drafting).toHaveAttribute("aria-pressed", "true");
+
+  // This tab still shows the old stage when it saves the notes.
+  await card(page, title).getByLabel("Notes").fill("Newest notes");
+  await card(page, title).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card(page, title)).toContainText("Newest notes");
+
+  await page.reload();
+  await expect(card(page, title)).toContainText("Newest notes");
+  await expect(card(page, title)).toContainText("Sent 2 Dec 2026");
+  await expect(card(page, title).getByRole("button", { name: "Drafting" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("explains that a listing was removed instead of crashing", async ({ page }) => {
+  const title = "Vanishing award";
+  const url = "https://example.org/vanishing";
+  await addOpportunity(page, { title, url });
+  await expect(page.getByText("Opportunity added.")).toBeVisible();
+  const db = testDb();
+  await db`delete from opportunity where url = ${url}`;
+  await db.end();
+
+  await page.getByRole("button", { name: `Track ${title}` }).click();
+  await expect(card(page, title)).toContainText("This listing has been removed.");
+});
+
+test("fits the header on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Add an opportunity" })).toBeInViewport({ ratio: 1 });
 });

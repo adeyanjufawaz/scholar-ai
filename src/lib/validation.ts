@@ -54,9 +54,14 @@ export const opportunityInput = z.object({
 
 export const recordId = z.coerce.number().int().positive().max(2_147_483_647);
 
-export const applicationInput = z.object({
+// The stage and the details are saved separately, so one never overwrites the other.
+export const stageInput = z.object({
   id: recordId,
   status: z.enum(APPLICATION_STATUSES),
+});
+
+export const detailsInput = z.object({
+  id: recordId,
   notes: z.string().trim().max(5000),
   sentDate: optionalDate,
 });

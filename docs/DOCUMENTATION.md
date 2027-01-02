@@ -1,11 +1,11 @@
 # Scholar AI documentation
 
 ## Current state
-You can collect scholarships and graduate roles from six sources, add them by hand, filter them, and track applications.
+You can collect scholarships and graduate roles from six sources, add them by hand, filter them, and track applications. There is no login: anyone with the link to a deployed copy can view and change everything.
 
-Not built yet: daily schedule for the collector, professors and papers, login, email alerts, Gmail sending, deployment.
+Not built yet: daily schedule for the collector, professors and papers, email alerts, Gmail sending, deployment.
 
-**Do not deploy the app yet.** It has no login, so anyone with the address could read and change your data.
+The app is ready to deploy but is not deployed yet. See [Deploying](#deploying).
 
 ## Setup
 You need Node.js and Docker Desktop (running).
@@ -36,7 +36,7 @@ A blank deadline or funding field is shown as "Unconfirmed". For roles, the note
 | 8 to 30 days left | Amber (closing soon) |
 | More than 30 days | Normal text |
 
-The limits are in `src/lib/deadline.ts`. "Today" uses the server's time zone, which is your computer's while the app runs locally.
+The limits are in `src/lib/deadline.ts`. "Today" uses the server's time zone, which is your computer's while the app runs locally and UTC on Vercel.
 
 ## Collecting opportunities
 Run `npm run collect` with Docker Desktop running. The first run downloads packages and is slower.
@@ -72,6 +72,21 @@ The rules are in `collector/rules.py` and the sources in `collector/sources.py`.
 
 **Closed jobs.** After each run, saved Himalayas jobs that were not seen in that run are checked, up to 100 at a time. A job is deleted only when Himalayas confirms it has closed. Jobs in your tracker are never deleted. Other sources are not checked, because they offer no way to confirm a closure.
 
+## Access
+There is no login. Anyone who can open the app can read and change everything, including the tracker and notes. Keep private details out of the notes, and share the link with care. Search engines are asked not to list the site, but that does not keep people out.
+
+Add a login before building anything that sends email or stores professors' details.
+
+## Deploying
+1. **Neon:** create a free project and copy its connection string.
+2. **Tables:** run `DATABASE_URL="<neon url>" npm run db:migrate`.
+3. **Vercel:** import the GitHub repository and set `DATABASE_URL` for Production.
+4. **Your computer:** put the same `DATABASE_URL` in `.env.local`. Both copies then show the same data.
+
+The collector still saves to the local Docker database, so its listings do not reach Neon yet.
+
+Never commit real values.
+
 ## How it fits together
 | Path | Purpose |
 |---|---|
@@ -103,4 +118,5 @@ To change a table, edit `src/server/db/schema.ts`, then run `npm run db:generate
 ## Decisions
 - **2026-12-24, email:** professor emails will be approve-then-send. The app drafts, you approve each exact message, and it sends through Gmail. Resend is only for alerts to yourself.
 - **2026-12-24, database:** Docker Postgres for local development, Neon when the app is deployed.
+- **2027-01-02, login:** none, by choice, so the app can be edited online without signing in. This replaced the GitHub login of 2026-12-31.
 - **2026-12-24, schema:** Drizzle owns the schema. The Python collector will only write rows.

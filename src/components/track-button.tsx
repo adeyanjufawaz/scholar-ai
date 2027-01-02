@@ -2,23 +2,13 @@
 
 import { Check, Plus } from "lucide-react";
 import Link from "next/link";
-import { useFormStatus } from "react-dom";
+import { useActionState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { trackOpportunity } from "@/server/actions";
 
 const ON_BAND =
   "border-band-border bg-transparent text-band-foreground hover:bg-band hover:text-band-foreground dark:border-band-border dark:bg-transparent dark:hover:bg-band";
-
-function Submit({ title, className }: { title: string; className?: string }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" variant="outline" disabled={pending} aria-label={`Track ${title}`} className={className}>
-      <Plus aria-hidden />
-      {pending ? "Tracking..." : "Track"}
-    </Button>
-  );
-}
 
 export function TrackButton({
   id,
@@ -31,6 +21,8 @@ export function TrackButton({
   tracked: boolean;
   onBand?: boolean;
 }) {
+  const [state, action, pending] = useActionState(trackOpportunity, null);
+
   if (tracked) {
     return (
       <Link
@@ -49,9 +41,21 @@ export function TrackButton({
     );
   }
   return (
-    <form action={trackOpportunity}>
+    <form action={action}>
       <input type="hidden" name="opportunityId" value={id} />
-      <Submit title={title} className={onBand ? ON_BAND : undefined} />
+      <Button
+        type="submit"
+        variant="outline"
+        disabled={pending}
+        aria-label={`Track ${title}`}
+        className={onBand ? ON_BAND : undefined}
+      >
+        <Plus aria-hidden />
+        {pending ? "Tracking..." : "Track"}
+      </Button>
+      <p role="status" className={cn("pt-1 text-sm empty:sr-only", onBand ? "text-coral" : "text-urgent")}>
+        {!pending && state && !state.ok ? state.message : ""}
+      </p>
     </form>
   );
 }
